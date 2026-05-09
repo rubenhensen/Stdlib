@@ -100,6 +100,24 @@ CHECK_SAC2C_CC_FLAG("-Wno-c2x-compat" BISON_SAC2C_CC_FLAGS)
 CHECK_SAC2C_CC_FLAG("-Wno-unreachable-code" BISON_SAC2C_CC_FLAGS)
 CHECK_SAC2C_CC_FLAG("-Wno-unreachable-code-break" BISON_SAC2C_CC_FLAGS)
 
+# sac2c -O level for the per-module compile.
+#
+# Empirical (build-optimization experiment B1d-deeper, M4 Pro): for the
+# cc-bound modules (ArrayTransform, ArrayArith, …), the C compiler at
+# -O3 is the dominant cost — 90 %+ of per-module wall. Dropping to
+# -O 0 saves 10-15 % on every cc-bound module without affecting *user*
+# program runtime (users always build their own binaries with the
+# release sac2c, which keeps -O 3).
+#
+# Debug-vs-release asymmetry: when this Stdlib is being built with the
+# debug sac2c (IS_RELEASE=FALSE), prioritise compile-time iteration via
+# -O 0; otherwise leave sac2c's default (-O 3) for runtime quality.
+SET (SAC2C_O_FLAG)
+IF (NOT IS_RELEASE)
+    SET (SAC2C_O_FLAG -O 0)
+    MESSAGE (STATUS "Stdlib: debug build, using sac2c -O 0 (compile-time iteration)")
+ENDIF ()
+
 # Build object files from FLEX/BISON generated source files.
 ADD_CUSTOM_COMMAND (
     OUTPUT
@@ -420,7 +438,7 @@ FOREACH (name ${SAC_SRC})
         OUTPUT "${mod}" "${tree}"
         COMMAND
             # ${SAC2C} -v0 -maxoptcyc 2 -linksetsize ${LINKSETSIZE} ${NOTREE_FLAG} ${SAC2C_CC_FLAGS} -Xc -I"${src_dir}" -o ${DLL_BUILD_DIR} "${src}"
-            ${SAC2C} -v0 -maxoptcyc 2 -linksetsize ${LINKSETSIZE} ${NOTREE_FLAG} ${SAC2C_CC_FLAGS} -o ${DLL_BUILD_DIR} "${src}"
+            ${SAC2C} -v0 ${SAC2C_O_FLAG} -maxoptcyc 2 -linksetsize ${LINKSETSIZE} ${NOTREE_FLAG} ${SAC2C_CC_FLAGS} -o ${DLL_BUILD_DIR} "${src}"
         WORKING_DIRECTORY
             "${dir}"
         MAIN_DEPENDENCY "${src}"
@@ -497,7 +515,7 @@ FOREACH (name ${XSAC_SRC})
     ADD_CUSTOM_COMMAND (
         OUTPUT "${mod}" "${tree}"
         COMMAND
-            ${SAC2C} -v0 -maxoptcyc 2 -linksetsize ${LINKSETSIZE} ${SAC2C_CC_FLAGS} -o ${DLL_BUILD_DIR} "${dir}/${dst}.sac"
+            ${SAC2C} -v0 ${SAC2C_O_FLAG} -maxoptcyc 2 -linksetsize ${LINKSETSIZE} ${SAC2C_CC_FLAGS} -o ${DLL_BUILD_DIR} "${dir}/${dst}.sac"
         WORKING_DIRECTORY
             "${dir}"
         MAIN_DEPENDENCY "${dir}/${dst}.sac"
